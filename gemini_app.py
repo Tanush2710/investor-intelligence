@@ -1,6 +1,7 @@
 """Standalone, single-worker Gemini deployment using the existing dashboard."""
 
 import json
+import logging
 import os
 import re
 import secrets
@@ -35,6 +36,7 @@ basic = HTTPBasic(auto_error=False)
 lock = threading.Lock()
 pdf_lock = threading.Lock()
 calls = deque()
+logger = logging.getLogger("uvicorn.error")
 
 
 @app.middleware("http")
@@ -121,8 +123,8 @@ def generate(prompt, *, key, visitor, structured=False):
         if len(calls) >= 60 or sum(owner == visitor for _, owner in calls) >= 4:
             raise HTTPException(429, "Request limit reached. Retry in a minute.")
         calls.append((now, visitor))
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
-    config = {"temperature": 0.1}
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    config = {}
     if structured:
         config.update(
             responseMimeType="application/json",
@@ -138,22 +140,35 @@ def generate(prompt, *, key, visitor, structured=False):
             },
             timeout=85,
         )
-        if response.status_code in (401, 403) or (
-            response.status_code == 400 and "API_KEY_INVALID" in response.text
-        ):
-            raise HTTPException(
-                403, "Gemini rejected this key. Check the key and its API permissions."
-            )
-        if response.status_code == 429:
-            raise HTTPException(429, "Gemini quota reached. Try later.")
-        response.raise_for_status()
+    except httpx.TimeoutException:
+        logger.warning("Gemini request timed out")
+        raise HTTPException(504, "Gemini timed out. Try a smaller report or retry.")
+    except httpx.RequestError:
+        logger.warning("Gemini network request failed")
+        raise HTTPException(502, "Could not connect to Gemini. Please retry.")
+    status = response.status_code
+    if status >= 400:
+        logger.warning("Gemini upstream HTTP %s", status)
+        if status in (401, 403) or (status == 400 and "API_KEY_INVALID" in response.text):
+            raise HTTPException(403, "Gemini rejected this key. Check the key and its API permissions.")
+        if status == 429:
+            raise HTTPException(429, "Gemini quota reached. Check your Google AI Studio usage and try later.")
+        if status == 404:
+            raise HTTPException(502, "Gemini model is not available for this key. Check model access in Google AI Studio.")
+        if status == 400:
+            raise HTTPException(502, "Gemini rejected the extraction request (HTTP 400). Check model compatibility or input size.")
+        if status >= 500:
+            raise HTTPException(502, f"Gemini is temporarily unavailable (HTTP {status}). Please retry.")
+        raise HTTPException(502, f"Gemini returned HTTP {status}.")
+    try:
         parts = response.json()["candidates"][0]["content"]["parts"]
         answer = "".join(p.get("text", "") for p in parts if not p.get("thought"))
         if answer.strip():
             return answer
-    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError):
+    except (KeyError, IndexError, ValueError, TypeError, AttributeError):
         pass
-    raise HTTPException(502, "Gemini unavailable. Check your model, key and quota.")
+    logger.warning("Gemini response had no usable answer")
+    raise HTTPException(502, "Gemini returned no usable answer. Try a different report or question.")
 
 
 def ranked(pages, query, limit):

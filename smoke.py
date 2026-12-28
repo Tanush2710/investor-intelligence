@@ -109,5 +109,22 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert "USD 2 million" in other.get("/").text
             assert "USD 10 million" in client.get("/").text
         assert key.encode() not in Path(tmp, "test.db").read_bytes()
+    # Check distinct upstream errors without logging or returning a credential.
+    from fastapi import HTTPException
+    for status, expected, message in [
+        (400, 502, "HTTP 400"),
+        (404, 502, "model is not available"),
+        (429, 429, "quota reached"),
+        (503, 502, "HTTP 503"),
+    ]:
+        with patch.object(server.httpx, "post", return_value=httpx.Response(status, text=key)) as post:
+            try:
+                server.generate("test", key=key, visitor=str(status), structured=True)
+            except HTTPException as exc:
+                assert exc.status_code == expected and message in exc.detail and key not in exc.detail
+            else:
+                raise AssertionError("Expected a Gemini error")
+            assert "temperature" not in post.call_args.kwargs["json"]["generationConfig"]
+            assert "responseJsonSchema" in post.call_args.kwargs["json"]["generationConfig"]
     server.db.dispose()
 print("Smoke checks passed")

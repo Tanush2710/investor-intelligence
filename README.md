@@ -57,7 +57,7 @@ Run `python smoke.py` after installing dependencies. The test creates a PDF and 
 | Environment variable | Purpose |
 | --- | --- |
 | `APP_PASSWORD` | Required shared password. Use a long random value. |
-| `GEMINI_MODEL` | Defaults to `gemini-2.5-flash-lite`. Choose a model that supports structured output. |
+| `GEMINI_MODEL` | Defaults to `gemini-3.5-flash-lite`. Choose a model that supports structured output. |
 | `DATABASE_URL` | Optional PostgreSQL connection string with TLS. Set before uploading for persistent storage. |
 
 The default SQLite file lives in temporary storage. Render can lose it during restarts or deployments. A free Neon database can keep records across deployments. Switching databases does not copy existing data.
