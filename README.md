@@ -1,6 +1,28 @@
-# Investor Intelligence
+# RAG-Based Investor Intelligence System
 
-Compare annual reports by company and fiscal year. The dashboard shows revenue, net income, operating income, operating cash flow, assets and liabilities alongside business risks and growth drivers. Ask a follow-up question to find relevant PDF pages or discuss general financial concepts. The browser keeps up to eight recent chat turns in memory.
+Compare annual reports and IPO filings, trace financial figures to PDF pages, and ask follow-up questions about a company's performance. The system uses retrieval-augmented generation (RAG) to select relevant passages for Gemini, while Python calculates financial ratios from the extracted figures.
+
+**[Open the dashboard](https://investor-intelligence-gemini.onrender.com)** · [Architecture](#architecture) · [Run locally](#run-locally) · [Deploy](#deploy)
+
+## Get started
+
+1. Sign in as `demo` with the dashboard password provided by the person running the deployment.
+2. Add your [Gemini API key](https://aistudio.google.com/apikey) in the sidebar. Uploads and chat use your Google project’s quota.
+3. Upload a public, text-based PDF up to 32 MB and 1,200 pages. Check the detected company and fiscal year. Uploading the same company and year replaces that record in your session.
+4. Add another report to compare companies or years. Select **Report analysis** to ask about a filing, **General finance** for concepts, or **Auto** to let the app choose.
+
+> **Try asking** “Did operating cash flow grow as fast as net income in 2024? Show the figures for both years and cite the PDF pages.”
+
+## What you can compare
+
+| View | What to look for |
+| --- | --- |
+| Financial statements | Revenue, operating income, net income, operating cash flow, assets and liabilities |
+| Growth and profitability | Year-over-year changes, revenue CAGR, margins and returns on equity and assets |
+| Cash flow and debt | Free cash flow, cash conversion, net debt, debt-to-equity, current ratio and interest coverage |
+| IPO disclosures | Offer terms, risk factors, growth drivers and valuation disclosures with source references |
+
+Calculated metrics depend on the available inputs. Check that fiscal periods, currencies and units match before comparing reports.
 
 ### Example comparison
 
@@ -12,18 +34,38 @@ Fictional figures in USD millions
 | Northstar 2024 | 751 | 96 | 138 | 152 | 1,250 | 489 |
 | Meridian 2025 | 687 | 83 | 126 | 141 | 1,180 | 521 |
 
-## How it works
+## Architecture
 
-1. **Read the report.** FastAPI accepts any PDF filename. Company and report year are inferred from the excerpts, with optional manual overrides. PyMuPDF extracts text and keeps the original PDF page numbers.
-2. **Extract financial metrics.** Targeted page retrieval selects financial-table, IPO terms, risk and business excerpts. Gemini extracts a structured report with historical periods, IPO facts and source pages. Pydantic validates it and Python calculates comparable full-year growth, margins and debt/equity ratios before SQLAlchemy saves the results.
-3. **Compare reports.** The dashboard groups figures by metric and displays extracted historical tables and calculated insights. Uploading the same company and year updates the existing record.
-4. **Ask a question.** Try “How much cash did operations generate in 2024?” The backend filters by report, ranks pages using the question and recent history, and sends up to twelve excerpts to Gemini with a request for page citations.
+```mermaid
+flowchart TD
+    UI[Browser dashboard] --> API[FastAPI]
+    API -->|Upload PDF| PDF[PyMuPDF page extraction]
+    PDF --> Topics[Select financial, IPO and risk excerpts]
+    Topics --> Extract[Gemini structured extraction]
+    Extract --> Validate[Pydantic validation]
+    Validate --> Calc[Python financial calculations]
+    Calc --> DB[(SQLite or PostgreSQL via SQLAlchemy)]
+    PDF -->|Page text and numbers| DB
+    DB -->|Session metrics| UI
+    API -->|Report question| Rank[Keyword ranking with recent chat history]
+    DB -->|Selected report pages| Rank
+    Rank -->|Up to 12 excerpts| Chat[Gemini report analysis]
+    Chat -->|Answer with page references| UI
+```
 
-The app uses targeted keyword retrieval to keep the service small enough for a free web instance. It avoids a separate vector database and embedding API. It can miss synonyms, scanned tables and information beyond the first 12,000 characters of a page. Verify units, fiscal years and citations against the source before relying on a comparison.
+**During upload**, the app selects excerpts across multiple topics so that financial tables, business descriptions and risk disclosures share the available context. It stores extracted text and structured results for later comparison.
 
-## Bring your own Gemini key
+**During report chat**, the app ranks pages using keywords, synonyms and recent conversation history. The browser retains up to eight recent turns in memory. This approach requires no embedding service or vector database.
 
-After signing in, paste a [Gemini API key](https://aistudio.google.com/apikey) in the sidebar. Use a key restricted to the Gemini API and check the project’s billing settings. Each upload and chat uses the visitor’s quota. The server never falls back to a host key.
+## Accuracy and privacy
+
+Search can miss unfamiliar wording, scanned tables and text beyond the first 12,000 characters of a page. Verify cited pages, figures and units against the PDF. The dashboard provides research support without live market prices or buy/sell ratings.
+
+**Use public reports only.** The app stores extracted text and sends selected excerpts and questions to Google. Google may use free-tier inputs to improve its products.
+
+### Keys and sessions
+
+Restrict your key to the Gemini API and check your billing settings. The server never falls back to a host key.
 
 The browser keeps the key in tab session storage across reloads. Select **Clear key** before leaving a shared device. The server receives the key in a request header and forwards it to Google without writing it to the database. Use HTTPS outside localhost. Keep request headers out of proxy logs and monitoring.
 
@@ -46,7 +88,7 @@ uvicorn gemini_app:app
 
 Open [localhost on port 8000](http://localhost:8000) and sign in as `demo` with your dashboard password. Upload a public, text-based PDF up to 32 MB and 1,200 pages. Only upload public reports.
 
-## Test without an API key
+### Test without an API key
 
 Run `python smoke.py` after installing dependencies. The test creates a PDF and a temporary SQLite database, mocks Gemini, and checks authentication, repeated uploads, dashboard rendering and chat filtering. GitHub Actions and the Render build run the same checks.
 
@@ -59,17 +101,8 @@ Run `python smoke.py` after installing dependencies. The test creates a PDF and 
 | `APP_PASSWORD` | Required shared password. Use a long random value. |
 | `GEMINI_MODEL` | Defaults to `gemini-3.5-flash-lite`. Choose a model that supports structured output. |
 | `DATABASE_URL` | Optional PostgreSQL connection string with TLS. Set before uploading for persistent storage. |
+| `REPORT_CONTEXT_CHARS` | Upload excerpt budget in characters. Defaults to 240,000 with a range of 80,000–300,000. |
 
 The default SQLite file lives in temporary storage. Render can lose it during restarts or deployments. A free Neon database can keep records across deployments. Switching databases does not copy existing data.
 
-The app limits Gemini requests to four per minute per browser session and 60 overall per minute per worker. Provider quotas also apply. Only upload public reports. The app stores extracted text and sends selected excerpts and questions to Google, which may use free-tier inputs to improve its products.
-
-## Credits
-
-The dashboard template and styles are adapted from [Sandesh Hase’s Investor Intelligence Platform](https://github.com/Sandesh-hase/AI-Powered-Investor-Intelligence-Platform/tree/7f20516196308ab452d85186e2a77abaf6427e04). This version replaces the Azure services with Gemini, local text ranking and a choice of SQLite or PostgreSQL.
-
-## IPO analysis limitations
-The new dashboard derives ratios and year-over-year changes from labeled, comparable full-year figures, and highlights positive/negative cash conversion. It does not provide buy/sell ratings or current market data. Unknown units, unidentified years, ambiguous unlabeled numbers and scans require user review. Retrieval is synonym-aware keyword search, not dense vector RAG; selected pages are sent to Gemini. Report sources are AI-extracted citations and must be checked against the PDF. Temporary SQLite storage can be lost on redeploy.
-
-## Extended IPO intelligence
-The dashboard separates source-cited disclosure analysis (risk, growth and valuation) from calculated historical signals. Additional ratios include current ratio, interest coverage, free cash flow, net debt, cash conversion, ROE/ROA and revenue CAGR, where comparable reported values exist. Chat supports Auto, Report analysis and General finance modes, plus suggested questions. Page selection is interleaved across topic groups; `REPORT_CONTEXT_CHARS` configures the upload excerpt budget (default 240000, bounded to 80000–300000 characters). The limit is not a promise to capture every material fact. Reupload earlier reports for the new fields.
+The app limits Gemini requests to four per minute per browser session and 60 overall per minute per worker. Provider quotas also apply.
