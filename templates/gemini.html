@@ -395,7 +395,20 @@
 
         <div class="chat-input-area">
             <div class="chat-context-bar">
-                <label class="chat-context-label">Company</label>
+                <label class="chat-context-label" for="chatMode">Mode</label>
+                <select id="chatMode" class="chat-context-select">
+                    <option value="auto">Auto</option>
+                    <option value="report">Report analysis</option>
+                    <option value="general">General finance</option>
+                </select>
+            </div>
+            <div class="chat-quick">
+                <button type="button" data-question="Summarize the key growth drivers and evidence.">Growth drivers</button>
+                <button type="button" data-question="What are the material risks and financial red flags?">Risk review</button>
+                <button type="button" data-question="Analyze the reported valuation and peers.">Valuation</button>
+            </div>
+            <div class="chat-context-bar">
+                <label class="chat-context-label" for="chatCompanySelect">Company</label>
                 <select id="chatCompanySelect" class="chat-context-select">
                     <option value="">All Companies</option>
                     {% for row in metrics %}

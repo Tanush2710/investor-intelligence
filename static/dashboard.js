@@ -236,6 +236,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // 4. Chat Input – Enter key support
   // ----------------------------------------------------
   const chatInput = document.getElementById("chatInput");
+  document.querySelectorAll("[data-question]").forEach(button=>button.addEventListener("click",()=>{chatInput.value=button.dataset.question; sendMessage();}));
+  document.getElementById("chatMode").addEventListener("change",e=>{document.getElementById("chatCompanySelect").disabled=e.target.value==="general";});
   if (chatInput) {
     chatInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -260,7 +262,9 @@ function switchCompany(companyName) {
   // Update Growth Drivers
   const driversList = document.getElementById("growthDriversList");
   driversList.innerHTML = "";
-  if (
+  if (data.growth_analysis?.length || data.numeric_growth?.length) {
+    renderFactors(driversList,data.growth_analysis,data.numeric_growth);
+  } else if (
     data.growth_drivers &&
     data.growth_drivers.length > 0 &&
     data.growth_drivers[0].trim() !== ""
@@ -287,7 +291,9 @@ function switchCompany(companyName) {
   // Update Risk Factors
   const risksList = document.getElementById("riskFactorsList");
   risksList.innerHTML = "";
-  if (
+  if (data.risk_analysis?.length || data.numeric_risks?.length) {
+    renderFactors(risksList,data.risk_analysis,data.numeric_risks);
+  } else if (
     data.risk_factors &&
     data.risk_factors.length > 0 &&
     data.risk_factors[0].trim() !== ""
@@ -363,11 +369,12 @@ async function sendMessage() {
     const payload = {
       question: question,
       history: conversation.slice(-8),
+      mode: document.getElementById("chatMode").value,
     };
-    if (selectedCompany) {
+    if (selectedCompany && payload.mode !== "general") {
       payload.company = companyData[selectedCompany].company;
     }
-    if (selectedYear) {
+    if (selectedYear && payload.mode !== "general") {
       payload.year = selectedYear;
     }
 
@@ -490,6 +497,19 @@ function showToast(title, message, type = "success") {
   }, 5000);
 }
 
+function renderFactors(area,disclosed=[],numeric=[]) {
+  for (const [label,items] of [["Report disclosures",disclosed],["Calculated signals",numeric]]) {
+    if (!items?.length) continue;
+    const title=document.createElement("h4"); title.textContent=label; area.append(title);
+    for (const factor of items) {
+      const card=document.createElement("article"); card.className="analysis-insight factor-card";
+      for (const [tag,value,cls] of [["strong",factor.category,""],["p",factor.evidence,""],["p",factor.implication,"analysis-muted"],["small","PDF pages "+factor.source_pages.join(", "),"analysis-muted"]]) {
+        const e=document.createElement(tag); e.textContent=value; if(cls)e.className=cls; card.append(e);
+      }
+      area.append(card);
+    }
+  }
+}
 function renderAnalysis(data) {
   const area = document.getElementById("ipoAnalysis");
   if (!area) return;
@@ -503,11 +523,15 @@ function renderAnalysis(data) {
     const ul=node("ul","",area,"analysis-list");
     for (const fact of data.ipo_facts) node("li",fact,ul);
   }
+  if (data.valuation_analysis?.length) {
+    node("h4","Valuation & peer disclosures",area);
+    renderFactors(area,data.valuation_analysis,[]);
+  }
   if (data.financials?.length) {
     node("h4","Reported financials by period",area);
     const wrap=node("div","",area,"analysis-table-wrap");
     const table=node("table","",wrap,"analysis-table");
-    const cols=[["year","Year"],["period","Period"],["basis","Basis"],["unit","Unit"],["revenue","Revenue"],["net_income","Net profit"],["operating_income","Operating profit"],["ebitda","EBITDA"],["cash_flow","Operating cash flow"],["total_assets","Assets"],["total_liabilities","Liabilities"],["total_debt","Debt"],["equity","Equity"],["source_pages","PDF pages"]];
+    const cols=[["year","Year"],["period","Period"],["basis","Basis"],["unit","Unit"],["revenue","Revenue"],["net_income","Net profit"],["operating_income","Operating profit"],["ebitda","EBITDA"],["cash_flow","Operating cash flow"],["total_assets","Assets"],["total_liabilities","Liabilities"],["total_debt","Debt"],["equity","Equity"],["current_assets","Current assets"],["current_liabilities","Current liabilities"],["cash_equivalents","Cash equivalents"],["capex","Capex"],["interest_expense","Interest expense"],["source_pages","PDF pages"]];
     const head=node("tr","",node("thead","",table));
     for (const [k,label] of cols) node("th",label,head);
     const body=node("tbody","",table);

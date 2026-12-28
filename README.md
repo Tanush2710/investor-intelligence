@@ -70,3 +70,6 @@ The dashboard template and styles are adapted from [Sandesh Hase’s Investor In
 
 ## IPO analysis limitations
 The new dashboard derives ratios and year-over-year changes from labeled, comparable full-year figures, and highlights positive/negative cash conversion. It does not provide buy/sell ratings or current market data. Unknown units, unidentified years, ambiguous unlabeled numbers and scans require user review. Retrieval is synonym-aware keyword search, not dense vector RAG; selected pages are sent to Gemini. Report sources are AI-extracted citations and must be checked against the PDF. Temporary SQLite storage can be lost on redeploy.
+
+## Extended IPO intelligence
+The dashboard separates source-cited disclosure analysis (risk, growth and valuation) from calculated historical signals. Additional ratios include current ratio, interest coverage, free cash flow, net debt, cash conversion, ROE/ROA and revenue CAGR, where comparable reported values exist. Chat supports Auto, Report analysis and General finance modes, plus suggested questions. Page selection is interleaved across topic groups; `REPORT_CONTEXT_CHARS` configures the upload excerpt budget (default 240000, bounded to 80000–300000 characters). The limit is not a promise to capture every material fact. Reupload earlier reports for the new fields.

@@ -37,10 +37,11 @@ with tempfile.TemporaryDirectory() as tmp:
             return Period(year=year, period="full_year", basis="consolidated",
                           unit="USD million", revenue=revenue, net_income=net_income,
                           operating_income=2, cash_flow=cash_flow, total_assets=20,
-                          total_liabilities=10,total_debt=5,equity=10,ebitda=3,source_pages=[1])
+                          total_liabilities=10,total_debt=5,equity=10,ebitda=3,
+                          current_assets=6,current_liabilities=3,cash_equivalents=2,capex=1,interest_expense=0.5,source_pages=[1])
         result = ReportExtraction(company="Test",document_year=2024,document_type="IPO prospectus",
             summary="Example issuer [PDF p.1]",financials=[sample_period(2023,8,1,1),sample_period(2024,10,2,-1)],
-            ipo_facts=["Fresh issue: USD 5 million [PDF p.1]"],growth_drivers=[],risk_factors=[])
+            ipo_facts=["Fresh issue: USD 5 million [PDF p.1]"],growth_drivers=[],risk_factors=[],growth_analysis=[{"category":"Capacity","evidence":"Expansion disclosed","implication":"Execution remains uncertain","source_pages":[1]}],risk_analysis=[{"category":"Invalid citation","evidence":"Invalid","implication":"Invalid","source_pages":[99]}],valuation_analysis=[])
         assert "Hello!" in client.post("/api/chat",json={"question":"hi"}).json()["answer"]
         def gemini_reply(body):
             return httpx.Response(
@@ -64,6 +65,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert reports[0]["document_type"]=="IPO prospectus"
         assert any(x["label"]=="FY2024 Revenue growth" and x["value"]=="+25.0%" for x in reports[0]["insights"])
         assert any(x["label"]=="FY2024 Cash conversion" for x in reports[0]["insights"])
+        assert reports[0]["growth_analysis"][0]["category"]=="Capacity"
+        assert not reports[0]["risk_analysis"] and reports[0]["numeric_risks"] and reports[0]["numeric_growth"]
+        assert any(x["label"]=="FY2024 Current ratio" and x["value"]=="2.00×" for x in reports[0]["insights"])
         assert reports[0]["source_filename"]=="Annual report arbitrary name.pdf"
         page = client.get("/").text
         assert "10.00 USD million" in page and key not in page and 'id="geminiKey"' in page
@@ -110,6 +114,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 }
                 assert "2.00 USD million" in other.get("/").text
             assert "10.00 USD million" in client.get("/").text
+        with TestClient(server.app,base_url="https://testserver") as general:
+            general.auth=("demo","test")
+            general.get("/")
+            general.headers["X-Gemini-Key"]=key
+            with patch.object(server.httpx,"post",return_value=gemini_reply("General explanation")) as post:
+                assert general.post("/api/chat",json={"question":"What is ROE?","mode":"general","company":"Missing"}).json()["answer"]=="General explanation"
+                assert "No uploaded evidence" in str(post.call_args.kwargs["json"])
         assert key.encode() not in Path(tmp, "test.db").read_bytes()
     # Check distinct upstream errors without logging or returning a credential.
     from fastapi import HTTPException
