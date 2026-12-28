@@ -71,7 +71,7 @@ async def protect(request, call_next):
                     {"detail": "Reload the dashboard to start a session."}, 403
                 )
             key = request.headers.get("x-gemini-key", "").strip()
-            if not re.fullmatch(r"[A-Za-z0-9_-]{16,256}", key):
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{16,256}", key):
                 return JSONResponse(
                     {"detail": "Enter a valid Gemini API key in the sidebar."}, 400
                 )

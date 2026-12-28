@@ -4,7 +4,7 @@ const keySlot = "investor.geminiKey";
 
 function syncKey() {
   const key = keyField.value.trim();
-  const valid = /^[A-Za-z0-9_-]{16,256}$/.test(key);
+  const valid = /^[A-Za-z0-9_.-]{16,256}$/.test(key);
   try {
     sessionStorage.removeItem(keySlot);
     if (valid) sessionStorage.setItem(keySlot, key);
@@ -32,7 +32,7 @@ document.getElementById("clearKey").addEventListener("click", () => {
 
 function visitorKey() {
   const key = keyField.value.trim();
-  if (/^[A-Za-z0-9_-]{16,256}$/.test(key)) return key;
+  if (/^[A-Za-z0-9_.-]{16,256}$/.test(key)) return key;
   keyField.focus();
   showToast(
     "Gemini key required",

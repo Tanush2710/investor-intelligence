@@ -22,10 +22,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert client.get("/").status_code == 401
         client.auth = ("demo", "test")
         assert client.get("/").status_code == 200
-        key = "test-key-visitor-one"
+        key = "AQ.test-key-visitor-one"  # Synthetic authorization key, not a credential.
         payload = {"question": "Revenue?", "company": "Test", "year": 2024}
         assert client.post("/api/chat", json=payload).status_code == 400
         assert client.post("/api/upload").status_code == 400
+        client.headers["X-Gemini-Key"] = "AQ.invalid key with spaces"
+        assert client.post("/api/chat", json=payload).status_code == 400
         client.headers["X-Gemini-Key"] = key
         with pymupdf.open() as pdf:
             pdf.new_page().insert_text((50, 50), "Revenue USD 10 million for 2024.")
