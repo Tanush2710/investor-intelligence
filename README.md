@@ -1,8 +1,16 @@
 # RAG-Based Investor Intelligence System
 
-Compare annual reports and IPO filings, trace financial figures to PDF pages, and ask follow-up questions about a company's performance. The system uses retrieval-augmented generation (RAG) to select relevant passages for Gemini, while Python calculates financial ratios from the extracted figures.
+## About
 
-**[Open the dashboard](https://investor-intelligence-gemini.onrender.com)** · [Architecture](#architecture) · [Run locally](#run-locally) · [Deploy](#deploy)
+**[Live dashboard · Deployed on Render](https://investor-intelligence-gemini.onrender.com)** · [Architecture](#architecture) · [Run locally](#run-locally) · [Deploy](#deploy)
+
+Use **retrieval-augmented generation (RAG)** and **Gemini generative AI (GenAI)** to compare annual reports and IPO filings. Ask why cash flow changed, inspect the reported figures and follow citations back to the PDF.
+
+### How the AI works
+
+- **Document retrieval.** The app ranks PDF pages by keywords and synonyms, then draws excerpts from across the selected reports so you can compare companies and fiscal years.
+- **Generative AI.** Gemini extracts structured financial data and explains disclosures using the retrieved passages. Pydantic validates the response structure, and Python calculates ratios and growth rates.
+- **Agentic AI patterns.** The app combines task routing, conversational memory and retrieval in a predefined workflow. For example, after “How did operating cash flow change?”, asking “Why?” triggers a new search that includes the previous question. The application controls these steps. Gemini does not independently plan tasks or execute trades.
 
 ## Get started
 
@@ -49,7 +57,7 @@ flowchart TD
     DB -->|Session metrics| UI
     API -->|Report question| Rank[Keyword ranking with recent chat history]
     DB -->|Selected report pages| Rank
-    Rank -->|Up to 12 excerpts| Chat[Gemini report analysis]
+    Rank -->|Balanced excerpts| Chat[Gemini report analysis]
     Chat -->|Answer with page references| UI
 ```
 
@@ -93,6 +101,8 @@ Open [localhost on port 8000](http://localhost:8000) and sign in as `demo` with 
 Run `python smoke.py` after installing dependencies. The test creates a PDF and a temporary SQLite database, mocks Gemini, and checks authentication, repeated uploads, dashboard rendering and chat filtering. GitHub Actions and the Render build run the same checks.
 
 ## Deploy
+
+The [hosted dashboard](https://investor-intelligence-gemini.onrender.com) runs on Render. Follow these steps to deploy your own instance.
 
 [Deploy on Render](https://render.com/deploy?repo=https://github.com/Tanush2710/investor-intelligence) with the included [Blueprint](render.yaml). Check the free plan and [Gemini model availability](https://ai.google.dev/gemini-api/docs/pricing) before deploying.
 
