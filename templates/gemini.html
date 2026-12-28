@@ -40,10 +40,15 @@
                 </svg>
             </div>
             <div class="uploader-title">Upload report</div>
-            <div class="uploader-desc">2024_Microsoft.pdf · 16 MB max<br>Public reports only. Text goes to Gemini.<br>{% if temporary %}Temporary storage. Reports may disappear on restart.{% endif %}</div>
+            <div class="uploader-desc">Any PDF filename · 32 MB max · 1,200 pages<br>Public reports only. Text goes to Gemini.<br>{% if temporary %}Temporary storage. Reports may disappear on restart.{% endif %}</div>
             <input type="file" id="fileInput" class="file-input" accept=".pdf">
         </div>
 
+        <details class="upload-metadata">
+            <summary>Optional report details</summary>
+            <label for="companyHint">Company override</label><input id="companyHint" maxlength="100" placeholder="Auto-detect">
+            <label for="yearHint">Report year override</label><input id="yearHint" maxlength="4" inputmode="numeric" placeholder="Auto-detect">
+        </details>
         <!-- Ingestion Progress Bar -->
         <div class="progress-container" id="progressContainer">
             <div class="progress-header">
@@ -74,7 +79,7 @@
         <header class="header-container">
             <div class="header-title-section">
                 <h1>Investor Intelligence</h1>
-                <p>Compare annual results and check the source pages behind each answer.</p>
+                <p>Analyze IPO prospectuses, compare financial results and investigate the evidence behind insights.</p>
             </div>
         </header>
 
@@ -101,11 +106,11 @@
                         <div class="kpi-company-label">
                             <span class="company-badge-name">
                                 <span class="company-logo-avatar">{{ row.company[:2] | upper }}</span>
-                                <span>{{ row.company }} ({{ row.year }})</span>
+                                <span>{{ row.company }} ({{ row.year or 'Unknown year' }})</span>
                             </span>
                             <span class="kpi-val-number">{{ row.revenue }}</span>
                         </div>
-                        <div class="kpi-compare-bar-bg">
+                        <div class="kpi-compare-bar-bg" hidden>
                             <div class="kpi-compare-bar-fill"></div>
                         </div>
                     </div>
@@ -134,11 +139,11 @@
                         <div class="kpi-company-label">
                             <span class="company-badge-name">
                                 <span class="company-logo-avatar">{{ row.company[:2] | upper }}</span>
-                                <span>{{ row.company }} ({{ row.year }})</span>
+                                <span>{{ row.company }} ({{ row.year or 'Unknown year' }})</span>
                             </span>
                             <span class="kpi-val-number">{{ row.net_income }}</span>
                         </div>
-                        <div class="kpi-compare-bar-bg">
+                        <div class="kpi-compare-bar-bg" hidden>
                             <div class="kpi-compare-bar-fill"></div>
                         </div>
                     </div>
@@ -168,11 +173,11 @@
                         <div class="kpi-company-label">
                             <span class="company-badge-name">
                                 <span class="company-logo-avatar">{{ row.company[:2] | upper }}</span>
-                                <span>{{ row.company }} ({{ row.year }})</span>
+                                <span>{{ row.company }} ({{ row.year or 'Unknown year' }})</span>
                             </span>
                             <span class="kpi-val-number">{{ row.operating_income }}</span>
                         </div>
-                        <div class="kpi-compare-bar-bg">
+                        <div class="kpi-compare-bar-bg" hidden>
                             <div class="kpi-compare-bar-fill"></div>
                         </div>
                     </div>
@@ -201,11 +206,11 @@
                         <div class="kpi-company-label">
                             <span class="company-badge-name">
                                 <span class="company-logo-avatar">{{ row.company[:2] | upper }}</span>
-                                <span>{{ row.company }} ({{ row.year }})</span>
+                                <span>{{ row.company }} ({{ row.year or 'Unknown year' }})</span>
                             </span>
                             <span class="kpi-val-number">{{ row.cash_flow }}</span>
                         </div>
-                        <div class="kpi-compare-bar-bg">
+                        <div class="kpi-compare-bar-bg" hidden>
                             <div class="kpi-compare-bar-fill"></div>
                         </div>
                     </div>
@@ -234,11 +239,11 @@
                         <div class="kpi-company-label">
                             <span class="company-badge-name">
                                 <span class="company-logo-avatar">{{ row.company[:2] | upper }}</span>
-                                <span>{{ row.company }} ({{ row.year }})</span>
+                                <span>{{ row.company }} ({{ row.year or 'Unknown year' }})</span>
                             </span>
                             <span class="kpi-val-number">{{ row.total_assets }}</span>
                         </div>
-                        <div class="kpi-compare-bar-bg">
+                        <div class="kpi-compare-bar-bg" hidden>
                             <div class="kpi-compare-bar-fill"></div>
                         </div>
                     </div>
@@ -267,11 +272,11 @@
                         <div class="kpi-company-label">
                             <span class="company-badge-name">
                                 <span class="company-logo-avatar">{{ row.company[:2] | upper }}</span>
-                                <span>{{ row.company }} ({{ row.year }})</span>
+                                <span>{{ row.company }} ({{ row.year or 'Unknown year' }})</span>
                             </span>
                             <span class="kpi-val-number">{{ row.total_liabilities }}</span>
                         </div>
-                        <div class="kpi-compare-bar-bg">
+                        <div class="kpi-compare-bar-bg" hidden>
                             <div class="kpi-compare-bar-fill"></div>
                         </div>
                     </div>
@@ -289,7 +294,7 @@
                         <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                         <path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                     </svg>
-                    <span>Qualitative Intelligence Deep-Dive</span>
+                    <span>IPO & Financial Intelligence</span>
                 </div>
             </div>
 
@@ -303,12 +308,13 @@
                         <label for="companySelect">Inspect Company</label>
                         <select id="companySelect" class="company-select" onchange="switchCompany(this.value)">
                             {% for row in metrics %}
-                                <option value="{{ row.company }} ({{ row.year }})">{{ row.company }} ({{ row.year }})</option>
+                                <option value="{{ row.company }} ({{ row.year or 'Unknown year' }})">{{ row.company }} ({{ row.year or 'Unknown year' }})</option>
                             {% endfor %}
                         </select>
                     </div>
                 </div>
 
+                <section class="analysis-panel" id="ipoAnalysis" aria-live="polite"></section>
                 <div class="qualitative-grid">
                     <!-- Growth Drivers -->
                     <div class="qualitative-column">
@@ -344,10 +350,9 @@
             <svg viewBox="0 0 24 24" style="width: 64px; height: 64px; margin: 0 auto 20px; stroke: var(--text-muted); stroke-width: 1.5; fill: none;">
                 <path d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
             </svg>
-            <h2 style="font-size: 20px; margin-bottom: 8px;">No Corporate Data Yet</h2>
+            <h2 style="font-size: 20px; margin-bottom: 8px;">Analyze your first financial report</h2>
             <p style="color: var(--text-secondary); max-width: 480px; margin: 0 auto 24px; font-size: 14px;">
-                Upload a public annual report with selectable text. Name it by year and company, for example 2024_Microsoft.pdf.
-                Our AI engine will parse the financial metrics, risks, and growth drivers.
+                Upload a public IPO prospectus, DRHP/RHP or financial statement with selectable text. The analyst identifies the company, extracts financial tables, derives ratios and highlights reported risks.
             </p>
         </div>
         {% endif %}
@@ -383,7 +388,7 @@
                     </svg>
                 </div>
                 <div class="chat-bubble bot-bubble">
-                    <p>Select a report and ask a question like “How did operating income change?” Check figures against the cited PDF pages.</p>
+                    <p>Hi! Ask me about IPO terms, company fundamentals, financial trends or your uploaded reports. I can explain financial concepts too.</p>
                 </div>
             </div>
         </div>
@@ -394,12 +399,12 @@
                 <select id="chatCompanySelect" class="chat-context-select">
                     <option value="">All Companies</option>
                     {% for row in metrics %}
-                    <option value="{{ row.company }} ({{ row.year }})">{{ row.company }} ({{ row.year }})</option>
+                    <option value="{{ row.company }} ({{ row.year or 'Unknown year' }})">{{ row.company }} ({{ row.year or 'Unknown year' }})</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="chat-input-row">
-                <input type="text" id="chatInput" class="chat-text-input" placeholder="Ask about revenue, risks, growth..." autocomplete="off" />
+                <input type="text" id="chatInput" class="chat-text-input" placeholder="Ask about IPO terms, ratios, risks..." autocomplete="off" />
                 <button id="sendBtn" class="chat-send-btn" onclick="sendMessage()" title="Send message">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/>
@@ -423,7 +428,7 @@
 
 <!-- JSON data bridge from Python to JavaScript -->
 <script>
-    const companyData = Object.fromEntries({{ metrics | tojson }}.map(row => [row.company + " (" + row.year + ")", row]));
+    const companyData = Object.fromEntries({{ metrics | tojson }}.map(row => [row.company + " (" + (row.year || "Unknown year") + ")", row]));
 </script>
 
 <script src="/static/dashboard.js" defer></script>

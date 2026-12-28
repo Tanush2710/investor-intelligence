@@ -32,17 +32,16 @@ with tempfile.TemporaryDirectory() as tmp:
         with pymupdf.open() as pdf:
             pdf.new_page().insert_text((50, 50), "Revenue USD 10 million for 2024.")
             binary = pdf.tobytes()
-        result = server.Metrics(
-            revenue="USD 10 million",
-            net_income=None,
-            operating_income=None,
-            cash_flow=None,
-            total_assets=None,
-            total_liabilities=None,
-            growth_drivers=[],
-            risk_factors=[],
-        )
-
+        from ipo_analysis import Period, ReportExtraction
+        def sample_period(year, revenue, net_income, cash_flow):
+            return Period(year=year, period="full_year", basis="consolidated",
+                          unit="USD million", revenue=revenue, net_income=net_income,
+                          operating_income=2, cash_flow=cash_flow, total_assets=20,
+                          total_liabilities=10,total_debt=5,equity=10,ebitda=3,source_pages=[1])
+        result = ReportExtraction(company="Test",document_year=2024,document_type="IPO prospectus",
+            summary="Example issuer [PDF p.1]",financials=[sample_period(2023,8,1,1),sample_period(2024,10,2,-1)],
+            ipo_facts=["Fresh issue: USD 5 million [PDF p.1]"],growth_drivers=[],risk_factors=[])
+        assert "Hello!" in client.post("/api/chat",json={"question":"hi"}).json()["answer"]
         def gemini_reply(body):
             return httpx.Response(
                 200,
@@ -50,7 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 json={"candidates": [{"content": {"parts": [{"text": body}]}}]},
             )
 
-        files = {"file": ("2024_Test.pdf", binary)}
+        files = {"file": ("Annual report arbitrary name.pdf", binary)}
         with patch.object(
             server.httpx, "post", return_value=gemini_reply(result.model_dump_json())
         ) as post:
@@ -60,9 +59,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert post.call_args.kwargs["headers"] == {"x-goog-api-key": key}
                 assert key not in post.call_args.args[0]
                 assert key not in str(post.call_args.kwargs["json"])
-        assert len(client.get("/api/metrics").json()) == 1
+        reports=client.get("/api/metrics").json()
+        assert len(reports)==1
+        assert reports[0]["document_type"]=="IPO prospectus"
+        assert any(x["label"]=="FY2024 Revenue growth" and x["value"]=="+25.0%" for x in reports[0]["insights"])
+        assert any(x["label"]=="FY2024 Cash conversion" for x in reports[0]["insights"])
+        assert reports[0]["source_filename"]=="Annual report arbitrary name.pdf"
         page = client.get("/").text
-        assert "USD 10 million" in page and key not in page and 'id="geminiKey"' in page
+        assert "10.00 USD million" in page and key not in page and 'id="geminiKey"' in page
         with patch.object(
             server.httpx, "post", return_value=gemini_reply("USD 10 million")
         ) as post:
@@ -86,16 +90,14 @@ with tempfile.TemporaryDirectory() as tmp:
             assert rejected.status_code == 403 and key not in rejected.text
         with TestClient(server.app, base_url="https://testserver") as other:
             other.auth = ("demo", "test")
-            assert "USD 10 million" not in other.get("/").text
+            assert "10.00 USD million" not in other.get("/").text
             assert other.get("/api/metrics").json() == []
             other.headers["X-Gemini-Key"] = "test-key-visitor-two"
             with patch.object(
                 server.httpx,
                 "post",
                 return_value=gemini_reply(
-                    result.model_copy(
-                        update={"revenue": "USD 2 million"}
-                    ).model_dump_json()
+                    result.model_copy(update={"financials":[sample_period(2024,2,1,1)]}).model_dump_json()
                 ),
             ) as post:
                 assert (
@@ -106,8 +108,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert post.call_args.kwargs["headers"] == {
                     "x-goog-api-key": "test-key-visitor-two"
                 }
-                assert "USD 2 million" in other.get("/").text
-            assert "USD 10 million" in client.get("/").text
+                assert "2.00 USD million" in other.get("/").text
+            assert "10.00 USD million" in client.get("/").text
         assert key.encode() not in Path(tmp, "test.db").read_bytes()
     # Check distinct upstream errors without logging or returning a credential.
     from fastapi import HTTPException
@@ -126,5 +128,19 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise AssertionError("Expected a Gemini error")
             assert "temperature" not in post.call_args.kwargs["json"]["generationConfig"]
             assert "responseJsonSchema" in post.call_args.kwargs["json"]["generationConfig"]
+    # A large text PDF with more than 400 pages is accepted.
+    with TestClient(server.app,base_url="https://testserver") as big:
+        big.auth=("demo","test")
+        big.get("/")
+        big.headers["X-Gemini-Key"]=key
+        with pymupdf.open() as pdf:
+            for i in range(405):
+                pdf.new_page().insert_text((50,50),"Revenue 2024 10; net profit 2; cash flow -1.")
+            large=pdf.tobytes()
+        with patch.object(server.httpx,"post",return_value=gemini_reply(result.model_dump_json())):
+            assert big.post("/api/upload",files={"file":("large RHP.pdf",large)}).status_code==200
+        assert big.get("/api/metrics").json()[0]["page_count"]==405
+    from ipo_analysis import derive
+    assert not derive([sample_period(2024,10,2,1).model_copy(update={"unit":None})])
     server.db.dispose()
 print("Smoke checks passed")

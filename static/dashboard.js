@@ -160,6 +160,7 @@ document.addEventListener("DOMContentLoaded", () => {
     fileInput.value = "";
     const key = visitorKey();
     if (!key) return;
+    if (file.size > 32000000) { showToast("File too large", "Please use a PDF up to 32 MB.", "error"); return; }
     if (!file.name.toLowerCase().endsWith(".pdf")) {
       showToast(
         "Invalid File Type",
@@ -176,6 +177,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("company_hint", document.getElementById("companyHint").value.trim());
+    formData.append("year_hint", document.getElementById("yearHint").value.trim());
 
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/upload", true);
@@ -251,7 +254,8 @@ function switchCompany(companyName) {
   // Update Meta
   document.getElementById("inspectorCompanyName").textContent = companyName;
   document.getElementById("inspectorYear").textContent =
-    `Fiscal Year ${data.year}`;
+    data.year ? `Report year ${data.year}` : "Report year not identified";
+  renderAnalysis(data);
 
   // Update Growth Drivers
   const driversList = document.getElementById("growthDriversList");
@@ -303,7 +307,7 @@ function switchCompany(companyName) {
     risksList.innerHTML = `
             <div class="no-qualitative">
                 <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                <span>No high-risk factors identified for this period.</span>
+                <span>No risk factors were extracted; this does not mean the issuer has no risks.</span>
             </div>`;
   }
 }
@@ -327,10 +331,12 @@ function toggleChatPanel() {
   }
 }
 
+const conversation = [];
+let sending = false;
 async function sendMessage() {
   const input = document.getElementById("chatInput");
   const question = input.value.trim();
-  if (!question) return;
+  if (!question || sending) return;
   const key = visitorKey();
   if (!key) return;
 
@@ -343,6 +349,8 @@ async function sendMessage() {
     selectedYear = parseInt(companyData[selectedCompany].year) || null;
   }
 
+  sending = true;
+  document.getElementById("sendBtn").disabled = true;
   // Add user message to chat
   appendMessage("user", question);
   input.value = "";
@@ -354,6 +362,7 @@ async function sendMessage() {
   try {
     const payload = {
       question: question,
+      history: conversation.slice(-8),
     };
     if (selectedCompany) {
       payload.company = companyData[selectedCompany].company;
@@ -378,14 +387,17 @@ async function sendMessage() {
     }
 
     const data = await response.json();
-    appendMessage("bot", data.answer || "No response received.");
+    const answer = data.answer || "No response received.";
+    appendMessage("bot", answer);
+    conversation.push({role:"user",content:question},{role:"assistant",content:answer.slice(0,4000)});
+    if (conversation.length > 8) conversation.splice(0, conversation.length-8);
   } catch (err) {
     removeTypingIndicator(typingId);
     appendMessage(
       "bot",
       `Connection error: ${err.message}. Please make sure the server is running.`,
     );
-  }
+  } finally { sending = false; document.getElementById("sendBtn").disabled = false; }
 }
 
 function appendMessage(role, text) {
@@ -476,4 +488,47 @@ function showToast(title, message, type = "success") {
       toast.remove();
     }, 400);
   }, 5000);
+}
+
+function renderAnalysis(data) {
+  const area = document.getElementById("ipoAnalysis");
+  if (!area) return;
+  area.replaceChildren();
+  const node=(tag,txt,parent,cls)=>{const e=document.createElement(tag);e.textContent=txt;if(cls)e.className=cls;parent.append(e);return e;};
+  node("h3", data.document_type || "Report intelligence", area);
+  if (data.summary) node("p",data.summary,area,"report-summary");
+  if (data.source_filename) node("p",data.source_filename+" · "+data.page_count+" text pages",area,"analysis-muted");
+  if (data.ipo_facts?.length) {
+    node("h4","IPO terms & disclosures",area);
+    const ul=node("ul","",area,"analysis-list");
+    for (const fact of data.ipo_facts) node("li",fact,ul);
+  }
+  if (data.financials?.length) {
+    node("h4","Reported financials by period",area);
+    const wrap=node("div","",area,"analysis-table-wrap");
+    const table=node("table","",wrap,"analysis-table");
+    const cols=[["year","Year"],["period","Period"],["basis","Basis"],["unit","Unit"],["revenue","Revenue"],["net_income","Net profit"],["operating_income","Operating profit"],["ebitda","EBITDA"],["cash_flow","Operating cash flow"],["total_assets","Assets"],["total_liabilities","Liabilities"],["total_debt","Debt"],["equity","Equity"],["source_pages","PDF pages"]];
+    const head=node("tr","",node("thead","",table));
+    for (const [k,label] of cols) node("th",label,head);
+    const body=node("tbody","",table);
+    for (const p of data.financials) {
+      const tr=node("tr","",body);
+      for (const [k,label] of cols) {
+        const value=p[k];
+        node("td",value==null?"—":Array.isArray(value)?value.join(", "):typeof value==="number"?value.toLocaleString("en-IN",{maximumFractionDigits:3}):String(value).replaceAll("_"," "),tr);
+      }
+    }
+  }
+  node("h4","Calculated financial insights",area);
+  if (data.insights?.length) {
+    const cards=node("div","",area,"analysis-insights");
+    for (const item of data.insights) {
+      const card=node("article","",cards,"analysis-insight");
+      node("span",item.label,card,"analysis-muted");
+      node("strong",item.value,card);
+      node("p",item.interpretation,card);
+      node("small","PDF pages "+item.source_pages.join(", "),card,"analysis-muted");
+    }
+  } else node("p","No comparable labeled full-year figures were extracted. Upload a clearer financial table or check the source.",area,"analysis-muted");
+  if (data.analysis_note) node("p",data.analysis_note,area,"analysis-muted");
 }

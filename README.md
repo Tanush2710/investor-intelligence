@@ -1,6 +1,6 @@
 # Investor Intelligence
 
-Compare annual reports by company and fiscal year. The dashboard shows revenue, net income, operating income, operating cash flow, assets and liabilities alongside business risks and growth drivers. Ask a follow-up question to find the relevant PDF pages.
+Compare annual reports by company and fiscal year. The dashboard shows revenue, net income, operating income, operating cash flow, assets and liabilities alongside business risks and growth drivers. Ask a follow-up question to find relevant PDF pages or discuss general financial concepts. The browser keeps up to eight recent chat turns in memory.
 
 ### Example comparison
 
@@ -14,12 +14,12 @@ Fictional figures in USD millions
 
 ## How it works
 
-1. **Read the report.** FastAPI accepts a PDF named `2024_Microsoft.pdf`. PyMuPDF extracts text and keeps the original PDF page numbers.
-2. **Extract financial metrics.** Five keyword searches select up to 20 pages. Gemini returns structured JSON, which Pydantic validates before SQLAlchemy saves the results.
-3. **Compare reports.** The dashboard groups figures by metric. Uploading the same company and year updates the existing record.
-4. **Ask a question.** Try “How much cash did operations generate in 2024?” The backend filters by report, ranks pages by keyword overlap and sends up to ten excerpts to Gemini with a request for page citations.
+1. **Read the report.** FastAPI accepts any PDF filename. Company and report year are inferred from the excerpts, with optional manual overrides. PyMuPDF extracts text and keeps the original PDF page numbers.
+2. **Extract financial metrics.** Targeted page retrieval selects financial-table, IPO terms, risk and business excerpts. Gemini extracts a structured report with historical periods, IPO facts and source pages. Pydantic validates it and Python calculates comparable full-year growth, margins and debt/equity ratios before SQLAlchemy saves the results.
+3. **Compare reports.** The dashboard groups figures by metric and displays extracted historical tables and calculated insights. Uploading the same company and year updates the existing record.
+4. **Ask a question.** Try “How much cash did operations generate in 2024?” The backend filters by report, ranks pages using the question and recent history, and sends up to twelve excerpts to Gemini with a request for page citations.
 
-The app uses keyword retrieval to keep the service small enough for a free web instance. It avoids a separate vector database and embedding API. It can miss synonyms, scanned tables and information beyond the first 8,000 characters of a page. Verify units, fiscal years and citations against the source before relying on a comparison.
+The app uses targeted keyword retrieval to keep the service small enough for a free web instance. It avoids a separate vector database and embedding API. It can miss synonyms, scanned tables and information beyond the first 12,000 characters of a page. Verify units, fiscal years and citations against the source before relying on a comparison.
 
 ## Bring your own Gemini key
 
@@ -44,7 +44,7 @@ export APP_PASSWORD
 uvicorn gemini_app:app
 ```
 
-Open [localhost on port 8000](http://localhost:8000) and sign in as `demo` with your dashboard password. Upload a public, text-based PDF up to 16 MB and 400 pages. Only upload public reports.
+Open [localhost on port 8000](http://localhost:8000) and sign in as `demo` with your dashboard password. Upload a public, text-based PDF up to 32 MB and 1,200 pages. Only upload public reports.
 
 ## Test without an API key
 
@@ -67,3 +67,6 @@ The app limits Gemini requests to four per minute per browser session and 60 ove
 ## Credits
 
 The dashboard template and styles are adapted from [Sandesh Hase’s Investor Intelligence Platform](https://github.com/Sandesh-hase/AI-Powered-Investor-Intelligence-Platform/tree/7f20516196308ab452d85186e2a77abaf6427e04). This version replaces the Azure services with Gemini, local text ranking and a choice of SQLite or PostgreSQL.
+
+## IPO analysis limitations
+The new dashboard derives ratios and year-over-year changes from labeled, comparable full-year figures, and highlights positive/negative cash conversion. It does not provide buy/sell ratings or current market data. Unknown units, unidentified years, ambiguous unlabeled numbers and scans require user review. Retrieval is synonym-aware keyword search, not dense vector RAG; selected pages are sent to Gemini. Report sources are AI-extracted citations and must be checked against the PDF. Temporary SQLite storage can be lost on redeploy.
