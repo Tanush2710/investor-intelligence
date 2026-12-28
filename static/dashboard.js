@@ -1,3 +1,47 @@
+const keyField = document.getElementById("geminiKey");
+const keyStatus = document.getElementById("key-state");
+const keySlot = "investor.geminiKey";
+
+function syncKey() {
+  const key = keyField.value.trim();
+  const valid = /^[A-Za-z0-9_-]{16,256}$/.test(key);
+  try {
+    sessionStorage.removeItem(keySlot);
+    if (valid) sessionStorage.setItem(keySlot, key);
+    keyStatus.textContent = valid
+      ? "Key set for this tab"
+      : key
+        ? "Check the key format"
+        : "Key required for AI features";
+  } catch {
+    keyStatus.textContent = "Tab storage unavailable. Re-enter after reload.";
+  }
+}
+try {
+  keyField.value = sessionStorage.getItem(keySlot) || "";
+} catch {
+  keyField.value = "";
+}
+syncKey();
+keyField.addEventListener("input", syncKey);
+document.getElementById("clearKey").addEventListener("click", () => {
+  keyField.value = "";
+  syncKey();
+  keyField.focus();
+});
+
+function visitorKey() {
+  const key = keyField.value.trim();
+  if (/^[A-Za-z0-9_-]{16,256}$/.test(key)) return key;
+  keyField.focus();
+  showToast(
+    "Gemini key required",
+    "Enter your Gemini API key in the sidebar.",
+    "error",
+  );
+  return null;
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   // ----------------------------------------------------
   // 1. Dynamic Bar Width Calculations
@@ -113,6 +157,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function handleUpload(file) {
+    fileInput.value = "";
+    const key = visitorKey();
+    if (!key) return;
     if (!file.name.toLowerCase().endsWith(".pdf")) {
       showToast(
         "Invalid File Type",
@@ -133,6 +180,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/upload", true);
 
+    xhr.setRequestHeader("X-Gemini-Key", key);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) {
         const percent = Math.round((e.loaded / e.total) * 100);
@@ -283,6 +331,8 @@ async function sendMessage() {
   const input = document.getElementById("chatInput");
   const question = input.value.trim();
   if (!question) return;
+  const key = visitorKey();
+  if (!key) return;
 
   const companySelect = document.getElementById("chatCompanySelect");
   const selectedCompany = companySelect ? companySelect.value : "";
@@ -314,7 +364,7 @@ async function sendMessage() {
 
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Gemini-Key": key },
       body: JSON.stringify(payload),
     });
 

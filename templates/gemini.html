@@ -20,6 +20,18 @@
             <span class="logo-text">Investor Intelligence</span>
         </div>
 
+        <section class="key-panel" aria-labelledby="key-label">
+            <label id="key-label" for="geminiKey">Your Gemini API key</label>
+            <input type="password" id="geminiKey" placeholder="Paste your key" autocomplete="off"
+                   spellcheck="false" maxlength="256" aria-describedby="key-help key-state">
+            <div class="key-actions">
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a key ↗</a>
+                <button id="clearKey" type="button">Clear key</button>
+            </div>
+            <p id="key-state" role="status"></p>
+            <p id="key-help">Your key uses your Google quota. This tab keeps it for reloads. Our server forwards it to Gemini for uploads and chat without saving it.</p>
+        </section>
+
         <!-- Ingestion Upload Card -->
         <div class="uploader-card" id="dropzone" onclick="document.getElementById('fileInput').click()">
             <div class="uploader-icon">

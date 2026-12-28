@@ -21,9 +21,17 @@ Fictional figures in USD millions
 
 The app uses keyword retrieval to keep the service small enough for a free web instance. It avoids a separate vector database and embedding API. It can miss synonyms, scanned tables and information beyond the first 8,000 characters of a page. Verify units, fiscal years and citations against the source before relying on a comparison.
 
+## Bring your own Gemini key
+
+After signing in, paste a [Gemini API key](https://aistudio.google.com/apikey) in the sidebar. Use a key restricted to the Gemini API and check the project’s billing settings. Each upload and chat uses the visitor’s quota. The server never falls back to a host key.
+
+The browser keeps the key in tab session storage across reloads. Select **Clear key** before leaving a shared device. The server receives the key in a request header and forwards it to Google without writing it to the database. Use HTTPS outside localhost. Keep request headers out of proxy logs and monitoring.
+
+A separate HTTP-only session cookie scopes reports to one browser profile. Tabs in that profile share reports. Clearing a key does not erase reports. Losing the cookie removes access to them, though records remain in the database. Existing shared reports stay in the original table and must be uploaded again to appear in a session.
+
 ## Run locally
 
-Use Python 3.12 and a [Gemini API key](https://aistudio.google.com/apikey). These commands work in Bash.
+Use Python 3.12. These commands work in Bash.
 
 ```bash
 git clone https://github.com/Tanush2710/investor-intelligence.git
@@ -31,13 +39,12 @@ cd investor-intelligence
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-read -rsp "Gemini key " GEMINI_API_KEY && echo
 read -rsp "Dashboard password " APP_PASSWORD && echo
-export GEMINI_API_KEY APP_PASSWORD
+export APP_PASSWORD
 uvicorn gemini_app:app
 ```
 
-Open [localhost on port 8000](http://localhost:8000) and sign in as `demo` with your dashboard password. Upload a public, text-based PDF up to 16 MB and 400 pages. Everyone with the password shares the same reports.
+Open [localhost on port 8000](http://localhost:8000) and sign in as `demo` with your dashboard password. Upload a public, text-based PDF up to 16 MB and 400 pages. Only upload public reports.
 
 ## Test without an API key
 
@@ -49,14 +56,13 @@ Run `python smoke.py` after installing dependencies. The test creates a PDF and 
 
 | Environment variable | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` | Required server-side key. Keep billing disabled for free-tier use. |
 | `APP_PASSWORD` | Required shared password. Use a long random value. |
 | `GEMINI_MODEL` | Defaults to `gemini-2.5-flash-lite`. Choose a model that supports structured output. |
 | `DATABASE_URL` | Optional PostgreSQL connection string with TLS. Set before uploading for persistent storage. |
 
 The default SQLite file lives in temporary storage. Render can lose it during restarts or deployments. A free Neon database can keep records across deployments. Switching databases does not copy existing data.
 
-The app limits Gemini requests to four per minute per worker. Provider quotas also apply. Only upload public reports. The app stores extracted text and sends selected excerpts and questions to Google, which may use free-tier inputs to improve its products.
+The app limits Gemini requests to four per minute per browser session and 60 overall per minute per worker. Provider quotas also apply. Only upload public reports. The app stores extracted text and sends selected excerpts and questions to Google, which may use free-tier inputs to improve its products.
 
 ## Credits
 
