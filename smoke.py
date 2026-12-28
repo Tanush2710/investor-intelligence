@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     import gemini_app as server
 
-    with TestClient(server.app) as client:
+    with TestClient(server.app, base_url="https://testserver") as client:
         assert client.get("/health").status_code == 200
         assert client.get("/").status_code == 401
         client.auth = ("demo", "test")
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ):
             rejected = client.post("/api/chat", json=payload)
             assert rejected.status_code == 403 and key not in rejected.text
-        with TestClient(server.app) as other:
+        with TestClient(server.app, base_url="https://testserver") as other:
             other.auth = ("demo", "test")
             assert "USD 10 million" not in other.get("/").text
             assert other.get("/api/metrics").json() == []
